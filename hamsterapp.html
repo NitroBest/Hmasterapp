@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>🐹 سکه جمع کن</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700;900&display=swap');
+        
+        * {
+            font-family: 'Vazirmatn', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            overflow: hidden;
+        }
+        
+        .coin-character {
+            width: 200px;
+            height: 200px;
+            background: linear-gradient(145deg, #ffd700, #ffb347);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 100px;
+            box-shadow: 
+                0 10px 30px rgba(255, 215, 0, 0.4),
+                inset 0 -10px 20px rgba(0,0,0,0.2),
+                inset 0 10px 20px rgba(255,255,255,0.3);
+            cursor: pointer;
+            transition: transform 0.1s ease;
+            position: relative;
+        }
+        
+        .coin-character:active {
+            transform: scale(0.95);
+        }
+        
+        .coin-character.tapped {
+            animation: pulse 0.15s ease-out;
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(0.92); }
+            100% { transform: scale(1); }
+        }
+        
+        .floating-coin {
+            position: absolute;
+            font-size: 24px;
+            font-weight: bold;
+            color: #ffd700;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+            pointer-events: none;
+            animation: floatUp 1s ease-out forwards;
+            z-index: 100;
+        }
+        
+        @keyframes floatUp {
+            0% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(-100px) scale(1.5);
+            }
+        }
+        
+        .energy-bar {
+            background: linear-gradient(90deg, #4ade80, #22c55e);
+            height: 100%;
+            border-radius: 9999px;
+            transition: width 0.3s ease;
+        }
+        
+        .energy-container {
+            background: rgba(0,0,0,0.4);
+            border-radius: 9999px;
+            overflow: hidden;
+            height: 24px;
+        }
+        
+        .stat-card {
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        
+        .level-badge {
+            background: linear-gradient(135deg, #8b5cf6, #6366f1);
+        }
+        
+        .glow {
+            animation: glow 2s ease-in-out infinite alternate;
+        }
+        
+        @keyframes glow {
+            from {
+                box-shadow: 0 0 20px rgba(255, 215, 0, 0.4);
+            }
+            to {
+                box-shadow: 0 0 40px rgba(255, 215, 0, 0.8);
+            }
+        }
+        
+        .particle {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background: #ffd700;
+            border-radius: 50%;
+            pointer-events: none;
+        }
+        
+        .boost-btn {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            transition: all 0.3s ease;
+        }
+        
+        .boost-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(245, 158, 11, 0.4);
+        }
+        
+        .boost-btn:disabled {
+            background: linear-gradient(135deg, #6b7280, #4b5563);
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-between p-4 min-h-screen">
+    
+    <!-- Header -->
+    <div class="w-full max-w-md">
+        <!-- User Info -->
+        <div class="stat-card rounded-2xl p-4 mb-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-12 h-12 rounded-full bg-gradient-to-br from-yellow-400 to-orange-500 flex items-center justify-center text-2xl">
+                        🐹
+                    </div>
+                    <div>
+                        <p class="text-white font-bold" id="userName">بازیکن</p>
+                        <div class="level-badge px-3 py-1 rounded-full text-xs text-white">
+                            سطح <span id="userLevel">1</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="text-left">
+                    <p class="text-gray-400 text-sm">سکه‌های شما</p>
+                    <p class="text-yellow-400 font-black text-2xl" id="coinCount">0</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Stats -->
+        <div class="grid grid-cols-3 gap-2 mb-4">
+            <div class="stat-card rounded-xl p-3 text-center">
+                <p class="text-gray-400 text-xs">هر ضربه</p>
+                <p class="text-white font-bold" id="tapValue">+1</p>
+            </div>
+            <div class="stat-card rounded-xl p-3 text-center">
+                <p class="text-gray-400 text-xs">کل ضربه‌ها</p>
+                <p class="text-white font-bold" id="totalTaps">0</p>
+            </div>
+            <div class="stat-card rounded-xl p-3 text-center">
+                <p class="text-gray-400 text-xs">سطح بعدی</p>
+                <p class="text-white font-bold" id="nextLevel">100</p>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Main Tap Area -->
+    <div class="flex-1 flex items-center justify-center relative" id="tapArea">
+        <div class="coin-character glow" id="coinButton">
+            🐹
+        </div>
+    </div>
+    
+    <!-- Bottom Section -->
+    <div class="w-full max-w-md">
+        <!-- Energy Bar -->
+        <div class="mb-4">
+            <div class="flex justify-between items-center mb-2">
+                <span class="text-white flex items-center gap-2">
+                    <span>⚡</span>
+                    انرژی
+                </span>
+                <span class="text-white font-bold">
+                    <span id="currentEnergy">1000</span> / <span id="maxEnergy">1000</span>
+                </span>
+            </div>
+            <div class="energy-container">
+                <div class="energy-bar" id="energyBar" style="width: 100%"></div>
+            </div>
+        </div>
+        
+        <!-- Boost Buttons -->
+        <div class="grid grid-cols-2 gap-3">
+            <button class="boost-btn rounded-xl p-4 text-white font-bold flex items-center justify-center gap-2" id="boostBtn">
+                🚀 بوست x2
+                <span class="text-xs opacity-75" id="boostTimer"></span>
+            </button>
+            <button class="boost-btn rounded-xl p-4 text-white font-bold flex items-center justify-center gap-2" id="refillBtn">
+                🔋 شارژ کامل
+            </button>
+        </div>
+        
+        <!-- Progress to next level -->
+        <div class="mt-4">
+            <div class="flex justify-between text-sm text-gray-400 mb-1">
+                <span>پیشرفت به سطح بعدی</span>
+                <span id="progressPercent">0%</span>
+            </div>
+            <div class="bg-gray-700 rounded-full h-2 overflow-hidden">
+                <div class="bg-gradient-to-r from-purple-500 to-pink-500 h-full transition-all duration-300" id="levelProgress" style="width: 0%"></div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // Initialize Telegram WebApp
+        const tg = window.Telegram?.WebApp;
+        if (tg) {
+            tg.ready();
+            tg.expand();
+            
+            // Set user name from Telegram
+            if (tg.initDataUnsafe?.user?.first_name) {
+                document.getElementById('userName').textContent = tg.initDataUnsafe.user.first_name;
+            }
+        }
+        
+        // Game State
+        let gameState = {
+            coins: 0,
+            energy: 1000,
+            maxEnergy: 1000,
+            tapValue: 1,
+            level: 1,
+            totalTaps: 0,
+            boostActive: false,
+            boostEndTime: 0,
+            lastEnergyUpdate: Date.now()
+        };
+        
+        // Load saved state
+        function loadGame() {
+            const saved = localStorage.getItem('coinGameState');
+            if (saved) {
+                const parsed = JSON.parse(saved);
+                gameState = { ...gameState, ...parsed };
+                
+                // Regenerate energy based on time passed
+                const timePassed = Date.now() - gameState.lastEnergyUpdate;
+                const energyRegen = Math.floor(timePassed / 1000); // 1 energy per second
+                gameState.energy = Math.min(gameState.maxEnergy, gameState.energy + energyRegen);
+            }
+            updateUI();
+        }
+        
+        // Save game state
+        function saveGame() {
+            gameState.lastEnergyUpdate = Date.now();
+            localStorage.setItem('coinGameState', JSON.stringify(gameState));
+        }
+        
+        // Update UI
+        function updateUI() {
+            document.getElementById('coinCount').textContent = formatNumber(gameState.coins);
+            document.getElementById('currentEnergy').textContent = gameState.energy;
+            document.getElementById('maxEnergy').textContent = gameState.maxEnergy;
+            document.getElementById('energyBar').style.width = (gameState.energy / gameState.maxEnergy * 100) + '%';
+            document.getElementById('userLevel').textContent = gameState.level;
+            document.getElementById('tapValue').textContent = '+' + (gameState.boostActive ? gameState.tapValue * 2 : gameState.tapValue);
+            document.getElementById('totalTaps').textContent = formatNumber(gameState.totalTaps);
+            
+            // Level progress
+            const coinsForNextLevel = gameState.level * 100;
+            const coinsInCurrentLevel = gameState.coins % coinsForNextLevel;
+            const progress = (coinsInCurrentLevel / coinsForNextLevel) * 100;
+            document.getElementById('levelProgress').style.width = progress + '%';
+            document.getElementById('progressPercent').textContent = Math.floor(progress) + '%';
+            document.getElementById('nextLevel').textContent = formatNumber(coinsForNextLevel - coinsInCurrentLevel);
+            
+            // Update energy bar color based on energy level
+            const energyBar = document.getElementById('energyBar');
+            if (gameState.energy < gameState.maxEnergy * 0.2) {
+                energyBar.style.background = 'linear-gradient(90deg, #ef4444, #dc2626)';
+            } else if (gameState.energy < gameState.maxEnergy * 0.5) {
+                energyBar.style.background = 'linear-gradient(90deg, #f59e0b, #d97706)';
+            } else {
+                energyBar.style.background = 'linear-gradient(90deg, #4ade80, #22c55e)';
+            }
+        }
+        
+        // Format large numbers
+        function formatNumber(num) {
+            if (num >= 1000000) {
+                return (num / 1000000).toFixed(1) + 'M';
+            } else if (num >= 1000) {
+                return (num / 1000).toFixed(1) + 'K';
+            }
+            return num.toString();
+        }
+        
+        // Create floating coin animation
+        function createFloatingCoin(x, y, value) {
+            const coin = document.createElement('div');
+            coin.className = 'floating-coin';
+            coin.textContent = '+' + value;
+            coin.style.left = x + 'px';
+            coin.style.top = y + 'px';
+            document.getElementById('tapArea').appendChild(coin);
+            
+            setTimeout(() => coin.remove(), 1000);
+        }
+        
+        // Create particle effect
+        function createParticles(x, y) {
+            for (let i = 0; i < 6; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.style.left = x + 'px';
+                particle.style.top = y + 'px';
+                
+                const angle = (Math.PI * 2 / 6) * i;
+                const velocity = 50 + Math.random() * 50;
+                const dx = Math.cos(angle) * velocity;
+                const dy = Math.sin(angle) * velocity;
+                
+                particle.animate([
+                    { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+                    { transform: `translate(${dx}px, ${dy}px) scale(0)`, opacity: 0 }
+                ], {
+                    duration: 500,
+                    easing: 'ease-out'
+                });
+                
+                document.getElementById('tapArea').appendChild(particle);
+                setTimeout(() => particle.remove(), 500);
+            }
+        }
+        
+        // Handle tap
+        function handleTap(e) {
+            if (gameState.energy <= 0) {
+                // Shake animation when no energy
+                const btn = document.getElementById('coinButton');
+                btn.style.animation = 'none';
+                btn.offsetHeight; // Trigger reflow
+                btn.style.animation = 'shake 0.5s ease';
+                return;
+            }
+            
+            const rect = e.target.getBoundingClientRect();
+            const x = e.clientX || e.touches?.[0]?.clientX || rect.left + rect.width / 2;
+            const y = e.clientY || e.touches?.[0]?.clientY || rect.top + rect.height / 2;
+            
+            // Calculate coins earned
+            const earnedCoins = gameState.boostActive ? gameState.tapValue * 2 : gameState.tapValue;
+            
+            // Update state
+            gameState.coins += earnedCoins;
+            gameState.energy -= 1;
+            gameState.totalTaps += 1;
+            
+            // Check for level up
+            const coinsForNextLevel = gameState.level * 100;
+            if (gameState.coins >= coinsForNextLevel * gameState.level) {
+                levelUp();
+            }
+            
+            // Visual feedback
+            const coinBtn = document.getElementById('coinButton');
+            coinBtn.classList.add('tapped');
+            setTimeout(() => coinBtn.classList.remove('tapped'), 150);
+            
+            // Create effects
+            const tapAreaRect = document.getElementById('tapArea').getBoundingClientRect();
+            createFloatingCoin(x - tapAreaRect.left, y - tapAreaRect.top, earnedCoins);
+            createParticles(x - tapAreaRect.left, y - tapAreaRect.top);
+            
+            // Haptic feedback for Telegram
+            if (tg?.HapticFeedback) {
+                tg.HapticFeedback.impactOccurred('light');
+            }
+            
+            updateUI();
+            saveGame();
+        }
+        
+        // Level up
+        function levelUp() {
+            gameState.level += 1;
+            gameState.tapValue = gameState.level;
+            gameState.maxEnergy = 1000 + (gameState.level - 1) * 100;
+            gameState.energy = gameState.maxEnergy;
+            
+            if (tg?.HapticFeedback) {
+                tg.HapticFeedback.notificationOccurred('success');
+            }
+            
+            // Show level up notification
+            const notification = document.createElement('div');
+            notification.className = 'fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-gradient-to-r from-purple-600 to-pink-600 text-white px-8 py-4 rounded-2xl font-bold text-xl z-50';
+            notification.textContent = '🎉 سطح ' + gameState.level + ' شدی!';
+            document.body.appendChild(notification);
+            
+            notification.animate([
+                { opacity: 0, transform: 'translate(-50%, -50%) scale(0.5)' },
+                { opacity: 1, transform: 'translate(-50%, -50%) scale(1.1)' },
+                { opacity: 1, transform: 'translate(-50%, -50%) scale(1)' },
+                { opacity: 0, transform: 'translate(-50%, -50%) scale(1.2)' }
+            ], {
+                duration: 2000,
+                easing: 'ease-out'
+            });
+            
+            setTimeout(() => notification.remove(), 2000);
+        }
+        
+        // Energy regeneration
+        function regenerateEnergy() {
+            if (gameState.energy < gameState.maxEnergy) {
+                gameState.energy = Math.min(gameState.maxEnergy, gameState.energy + 1);
+                updateUI();
+            }
+        }
+        
+        // Boost functionality
+        function activateBoost() {
+            if (gameState.boostActive) return;
+            
+            gameState.boostActive = true;
+            gameState.boostEndTime = Date.now() + 30000; // 30 seconds
+            
+            const boostBtn = document.getElementById('boostBtn');
+            boostBtn.disabled = true;
+            
+            updateBoostTimer();
+            updateUI();
+            
+            if (tg?.HapticFeedback) {
+                tg.HapticFeedback.notificationOccurred('success');
+            }
+        }
+        
+        // Update boost timer
+        function updateBoostTimer() {
+            const boostBtn = document.getElementById('boostBtn');
+            const timerSpan = document.getElementById('boostTimer');
+            
+            if (gameState.boostActive) {
+                const remaining = Math.max(0, gameState.boostEndTime - Date.now());
+                if (remaining > 0) {
+                    timerSpan.textContent = Math.ceil(remaining / 1000) + 's';
+                    setTimeout(updateBoostTimer, 1000);
+                } else {
+                    gameState.boostActive = false;
+                    boostBtn.disabled = false;
+                    timerSpan.textContent = '';
+                    updateUI();
+                }
+            }
+        }
+        
+        // Refill energy
+        function refillEnergy() {
+            gameState.energy = gameState.maxEnergy;
+            updateUI();
+            saveGame();
+            
+            if (tg?.HapticFeedback) {
+                tg.HapticFeedback.notificationOccurred('success');
+            }
+        }
+        
+        // Event listeners
+        document.getElementById('coinButton').addEventListener('click', handleTap);
+        document.getElementById('coinButton').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            handleTap(e);
+        });
+        
+        document.getElementById('boostBtn').addEventListener('click', activateBoost);
+        document.getElementById('refillBtn').addEventListener('click', refillEnergy);
+        
+        // Add shake animation
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes shake {
+                0%, 100% { transform: translateX(0); }
+                25% { transform: translateX(-10px); }
+                75% { transform: translateX(10px); }
+            }
+        `;
+        document.head.appendChild(style);
+        
+        // Initialize
+        loadGame();
+        
+        // Start energy regeneration (1 energy per second)
+        setInterval(regenerateEnergy, 1000);
+        
+        // Auto-save every 5 seconds
+        setInterval(saveGame, 5000);
+        
+        // Check boost status on load
+        if (gameState.boostActive && gameState.boostEndTime > Date.now()) {
+            document.getElementById('boostBtn').disabled = true;
+            updateBoostTimer();
+        } else {
+            gameState.boostActive = false;
+        }
+    </script>
+</body>
+</html>
